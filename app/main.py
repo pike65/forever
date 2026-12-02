@@ -7,6 +7,8 @@ from loguru import logger
 
 from app.core.config import settings
 from app.core.logging import setup_logger
+from app.database.db import engine, init_db
+from app.middlewares.db_session import DbSessionMiddleware
 
 # Routers
 from app.modules.users.routers import router as users_router
@@ -19,6 +21,7 @@ dp = Dispatcher()
 
 
 async def on_startup() -> None:
+    await init_db()
     bot_info = await bot.get_me()
     logger.success(
         f"Bot started successfully: @{bot_info.username} [ID: {bot_info.id}]"
@@ -27,11 +30,14 @@ async def on_startup() -> None:
 
 async def on_shutdown() -> None:
     logger.warning("Stopping bot...")
+    await engine.dispose()
+    logger.info("Database engine disposed.")
 
 
 async def main() -> None:
     setup_logger()
 
+    dp.update.middleware(DbSessionMiddleware())
     dp.include_router(users_router)
 
     dp.startup.register(on_startup)
