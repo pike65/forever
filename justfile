@@ -10,7 +10,7 @@ down:
     docker compose down -v
 
 # Run bot locally in foreground (Ctrl+C to stop)
-run:
+bot:
     uv run python -m app.main
 
 # Watch live colored logs from background bot

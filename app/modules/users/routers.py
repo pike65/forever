@@ -1,5 +1,5 @@
-from aiogram import F, Router
-from aiogram.filters import CommandStart
+from aiogram import Router
+from aiogram.filters import Command, CommandStart
 from aiogram.types import Message
 
 router = Router(name="users")
@@ -7,11 +7,11 @@ router = Router(name="users")
 
 @router.message(CommandStart())
 async def cmd_start(message: Message) -> None:
-    if not message.from_user:
-        return
-    await message.answer(f"Привет, {message.from_user.full_name}!")
+    await message.answer(
+        f"Yo, {message.from_user.first_name}! Welcome to jim bro welcome to jim!"
+    )
 
 
-@router.message(F.text)
-async def echo_text(message: Message) -> None:
-    await message.answer(f"Вы написали: {message.text}")
+@router.message(Command("help"))
+async def cmd_help(message: Message) -> None:
+    await message.answer("Help needs bro.")
