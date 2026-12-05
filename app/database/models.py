@@ -19,7 +19,7 @@ class Base(DeclarativeBase):
 
 
 # ---------- tables ---------- #
-class User(Base):
+class BotUser(Base):
     __tablename__ = "users"
 
     user_id: Mapped[int] = mapped_column(
@@ -56,7 +56,7 @@ class Workout(Base):
     workout_datetime: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     # Relationships
-    user: Mapped[User] = relationship(back_populates="workouts")
+    user: Mapped[BotUser] = relationship(back_populates="workouts")
     workout_sets: Mapped[list[WorkoutSet]] = relationship(
         back_populates="workout",
         cascade="all, delete-orphan",

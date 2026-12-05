@@ -7,7 +7,7 @@ from loguru import logger
 
 from app.core.config import settings
 from app.core.logging import setup_logger
-from app.database.db import engine, init_db
+from app.database.db import async_session_factory, engine, init_db
 from app.middlewares.db_session import DbSessionMiddleware
 
 # Routers
@@ -37,7 +37,7 @@ async def on_shutdown() -> None:
 async def main() -> None:
     setup_logger()
 
-    dp.update.middleware(DbSessionMiddleware())
+    dp.update.middleware(DbSessionMiddleware(session_pool=async_session_factory))
     dp.include_router(users_router)
 
     dp.startup.register(on_startup)
