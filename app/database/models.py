@@ -1,14 +1,16 @@
-from datetime import datetime
+from datetime import date, datetime, time
 
 from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
     Integer,
     String,
+    Time,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -53,7 +55,8 @@ class Workout(Base):
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.user_id", ondelete="CASCADE")
     )
-    workout_datetime: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    workout_date: Mapped[date] = mapped_column(Date)
+    workout_time: Mapped[time] = mapped_column(Time(timezone=True))
 
     # Relationships
     user: Mapped[BotUser] = relationship(back_populates="workouts")
@@ -71,8 +74,8 @@ class WorkoutSet(Base):
     workout_id: Mapped[int] = mapped_column(
         ForeignKey("workouts.workout_id", ondelete="CASCADE")
     )
-    exercise_id: Mapped[int] = mapped_column(
-        ForeignKey("exercises.exercise_id", ondelete="RESTRICT")
+    exercise_name: Mapped[str] = mapped_column(
+        ForeignKey("exercises.exercise_name", ondelete="RESTRICT")
     )
     weight: Mapped[float] = mapped_column(Float)
     reps: Mapped[int] = mapped_column(Integer)
@@ -90,8 +93,8 @@ class WorkoutSet(Base):
 class Exercise(Base):
     __tablename__ = "exercises"
 
-    exercise_id: Mapped[int] = mapped_column(primary_key=True)
-    exercise_name: Mapped[str] = mapped_column(String(200), unique=True)
+    exercise_name: Mapped[str] = mapped_column(String(200), primary_key=True)
+    display_name: Mapped[str] = mapped_column(String(300), unique=True)
     can_be_weightless: Mapped[bool] = mapped_column(Boolean, default=False)
     category: Mapped[str] = mapped_column(String(100))
 
