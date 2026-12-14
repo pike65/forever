@@ -1,16 +1,15 @@
-from datetime import date, datetime, time
+from datetime import datetime
 
 from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
-    Date,
     DateTime,
     Float,
     ForeignKey,
     Integer,
     String,
-    Time,
+    Text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -27,7 +26,7 @@ class BotUser(Base):
     user_id: Mapped[int] = mapped_column(
         BigInteger, primary_key=True, autoincrement=False
     )
-    username: Mapped[str | None] = mapped_column(String(32), unique=True)
+    username: Mapped[str | None] = mapped_column(String(32), index=True)
     first_name: Mapped[str] = mapped_column(String(64))
     last_name: Mapped[str | None] = mapped_column(String(64))
 
@@ -53,10 +52,10 @@ class Workout(Base):
 
     workout_id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.user_id", ondelete="CASCADE")
+        ForeignKey("users.user_id", ondelete="CASCADE"), index=True
     )
-    workout_date: Mapped[date] = mapped_column(Date)
-    workout_time: Mapped[time] = mapped_column(Time(timezone=True))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    raw_notes: Mapped[str | None] = mapped_column(Text)
 
     # Relationships
     user: Mapped[BotUser] = relationship(back_populates="workouts")
@@ -64,6 +63,7 @@ class Workout(Base):
         back_populates="workout",
         cascade="all, delete-orphan",
         passive_deletes=True,
+        order_by="WorkoutSet.set_order",
     )
 
 
@@ -72,17 +72,20 @@ class WorkoutSet(Base):
 
     set_id: Mapped[int] = mapped_column(primary_key=True)
     workout_id: Mapped[int] = mapped_column(
-        ForeignKey("workouts.workout_id", ondelete="CASCADE")
+        ForeignKey("workouts.workout_id", ondelete="CASCADE"), index=True
     )
     exercise_name: Mapped[str] = mapped_column(
-        ForeignKey("exercises.exercise_name", ondelete="RESTRICT")
+        ForeignKey("exercises.exercise_name", ondelete="RESTRICT", onupdate="CASCADE"),
+        index=True,
     )
+    set_order: Mapped[int] = mapped_column(Integer)
     weight: Mapped[float] = mapped_column(Float)
     reps: Mapped[int] = mapped_column(Integer)
 
     __table_args__ = (
-        CheckConstraint("weight >= 0", name="check_weight_is_non_negative"),
-        CheckConstraint("reps > 0", name="check_rep_is_positive"),
+        CheckConstraint("weight >= 0", name="check_weight_non_negative"),
+        CheckConstraint("reps > 0", name="check_rep_positive"),
+        CheckConstraint("set_order > 0", name="check_set_order_positive"),
     )
 
     # Relationships

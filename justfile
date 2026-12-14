@@ -1,6 +1,10 @@
 default:
     @just --list
 
+# Display project structure
+tree:
+    tree -I "__pycache__|*.pyc"
+
 # Start PostgreSQL 18 only
 db:
     docker compose up -d db
