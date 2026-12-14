@@ -1,18 +1,24 @@
-from aiogram.utils.keyboard import ReplyKeyboardBuilder
+from aiogram.types import KeyboardButton, ReplyKeyboardMarkup
+
+BTN_START_WORKOUT = "🧊 START WORKOUT"
+BTN_FINISH_WORKOUT = "✅ FINISH WORKOUT"
+BTN_CANCEL_WORKOUT = "❌ CANCEL WORKOUT"
 
 
-def get_start_workout_kb():
-    builder = ReplyKeyboardBuilder()
+def get_start_workout_kb() -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[[KeyboardButton(text=BTN_START_WORKOUT)]],
+        resize_keyboard=True,
+    )
 
-    builder.button(text="START WORKOUT")
 
-    return builder.as_markup(resize_keyboard=True)
-
-
-def get_control_workout_kb():
-    builder = ReplyKeyboardBuilder()
-
-    builder.button(text="CANCEL WORKOUT")
-    builder.button(text="FINISH WORKOUT")
-
-    return builder.as_markup(resize_keyboard=True)
+def get_recording_workout_kb() -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [
+                KeyboardButton(text=BTN_FINISH_WORKOUT),
+                KeyboardButton(text=BTN_CANCEL_WORKOUT),
+            ]
+        ],
+        resize_keyboard=True,
+    )

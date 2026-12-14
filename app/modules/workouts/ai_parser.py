@@ -3,6 +3,7 @@ import re
 
 from google import genai
 from google.genai import types
+from google.genai.errors import APIError
 from loguru import logger
 
 from app.core.config import settings
@@ -12,7 +13,6 @@ from app.modules.workouts.schemas import (
     ParsedWorkoutResponse,
 )
 
-# Single reusable async client
 _client = genai.Client(
     api_key=settings.GEMINI_API_KEY,
     http_options=types.HttpOptions(api_version="v1beta"),
@@ -20,32 +20,39 @@ _client = genai.Client(
 
 SYSTEM_PROMPT = """
 You are an expert strength-training data parser for a gym tracking app.
-Your job is to convert raw, messy gym notes (in any language, including English or Russian) into structured JSON workout sets.
+Convert raw, messy gym notes (in any language, e.g., English or Russian) into structured JSON workout sets.
 
 ### RULES:
-1. **Valid vs. Invalid Input:**
-   - If the notes contain at least one recognizable exercise with repetitions (and weight if applicable), set `is_valid_workout = true`.
-   - If the notes are pure gibberish, casual conversation, questions, or contain NO exercise/rep data, set `is_valid_workout = false`, leave `sets` and `new_exercises` empty, and provide a brief `rejection_reason`.
-   - Ignore non-workout remarks mixed into valid notes (e.g., "felt tired today", "rested 2 mins").
+1. **Partial Extraction & Valid vs. Invalid Input:**
+   - Extract EVERY valid set that specifies an exercise and repetition count.
+   - If the notes contain a mix of valid sets and incomplete/invalid fragments (e.g., "pull ups 10 20 10" followed by "bench press 20kg" with no reps), KEEP all valid sets ("pull ups") and SILENTLY IGNORE the incomplete fragment ("bench press 20kg").
+   - Set `is_valid_workout = true` as long as at least ONE valid set can be extracted.
+   - Set `is_valid_workout = false` ONLY if ZERO valid sets exist in the entire input (e.g., pure gibberish, chat, or no reps mentioned anywhere).
 
-2. **Expanding Sets:**
-   - Expand shorthand notation into individual chronological set objects.
-   - Example: "bench 80kg 3x10" -> 3 separate items with exercise_name="barbell_bench_press", weight=80, reps=10.
-   - Example: "squat 100x8, 110x6, 110x5" -> 3 items: (100, 8), (110, 6), (110, 5).
-   - If weight is not mentioned for a bodyweight exercise (e.g., "pullups 12, 10, 8"), set `weight = 0`.
-   - If the user specifies pounds (lbs), convert to kilograms (`lbs * 0.453592`, rounded to 1 decimal place). Assume kilograms by default.
+2. **Weightless / Bodyweight Exercises (CRITICAL):**
+   - Bodyweight exercises (such as pull-ups, push-ups, dips, chin-ups, crunches, planks/leg raises, or any exercise in EXISTING_EXERCISES with `can_be_weightless: true`) DO NOT require a weight.
+   - When numbers follow a bodyweight exercise without units (e.g., "pull ups 10 20 10" or "pushups 15, 12, 10"), treat those numbers as REPS with `weight = 0`. Never reject bodyweight exercises for missing weight.
 
-3. **Exercise Catalog Matching (CRITICAL):**
-   - You will be given `EXISTING_EXERCISES` currently stored in the database.
-   - ALWAYS prefer matching to an existing `exercise_name` if the user's note refers to the same movement (accounting for typos, abbreviations, or translations like "жим лежа" -> "barbell_bench_press").
-   - ONLY if an exercise is genuinely NOT in `EXISTING_EXERCISES`, invent a clean canonical `snake_case` `exercise_name` (e.g., `cable_woodchopper`), add its metadata to `new_exercises`, and use that exact `exercise_name` in `sets`.
-   - Never put an exercise in `new_exercises` if its `exercise_name` already exists in `EXISTING_EXERCISES`.
-   - Every `exercise_name` used in `sets` MUST exist in either `EXISTING_EXERCISES` or `new_exercises`.
+3. **Expanding Sets & Units:**
+   - Expand shorthand into individual chronological set objects.
+   - "bench 80kg 3x8" -> 3 sets of weight=80, reps=8.
+   - "bench 20kg 10, 30kg 10" -> 2 sets: (20, 10) and (30, 10).
+   - Convert lbs to kg (`lbs * 0.453592`, rounded to 1 decimal place). Default unit is kg.
+
+4. **Canonical Exercise Naming & Catalog Matching (CRITICAL):**
+   - First, check `EXISTING_EXERCISES`. ALWAYS reuse an existing `exercise_name` if the user's note refers to the same movement (accounting for typos, abbreviations, descriptions, or translations).
+   - If the exercise is NOT in `EXISTING_EXERCISES`, translate/normalize the user's description, slang, or foreign term into the **standard, official English fitness/gym terminology** (e.g., standard names used in apps like Hevy/Strong/ExRx), NEVER a literal word-for-word translation.
+     - Examples of canonical mapping:
+       - "тяга верхнего блока" / "верхний блок" / "block pulldown" -> `lat_pulldown` ("Lat Pulldown")
+       - "тяга нижнего блока" / "горизонтальная тяга" -> `seated_cable_row` ("Seated Cable Row")
+       - "французский жим" -> `skull_crushers` ("Skull Crushers")
+       - "армейский жим" -> `overhead_press` ("Barbell Overhead Press")
+       - "разгибания на блоке на трицепс" -> `tricep_cable_pushdown` ("Tricep Cable Pushdown")
+   - Use clean `snake_case` for `exercise_name` and Title Case for `display_name`.
 """
 
 
 def _sanitize_slug(slug: str) -> str:
-    """Enforces lowercase snake_case with only [a-z0-9_]."""
     cleaned = re.sub(r"[^a-z0-9_]+", "_", slug.strip().lower())
     return cleaned.strip("_")
 
@@ -54,10 +61,6 @@ async def parse_workout_notes(
     raw_notes: str,
     existing_exercises: list[ExistingExerciseInfo],
 ) -> ParsedWorkoutResponse:
-    """
-    Sends raw workout notes + current DB exercise catalog to Gemini
-    and returns a validated ParsedWorkoutResponse.
-    """
     if not raw_notes or not raw_notes.strip():
         return ParsedWorkoutResponse(
             is_valid_workout=False,
@@ -81,15 +84,15 @@ async def parse_workout_notes(
                 temperature=0.1,
             ),
         )
-    except Exception as exc:
-        logger.exception("Gemini API call failed during workout parsing.")
-        raise RuntimeError("Failed to contact AI parser service.") from exc
+    except APIError as exc:
+        logger.warning(f"Gemini API error ({exc.code}): {exc.message}")
+        raise RuntimeError("AI service temporarily unavailable.") from exc
 
     if not response.text:
-        logger.warning("AI returned an empty response.")
+        logger.warning("Gemini returned an empty response.")
         return ParsedWorkoutResponse(
             is_valid_workout=False,
-            rejection_reason="AI could not interpret the workout notes. Please try again.",
+            rejection_reason="Could not interpret the workout notes.",
         )
 
     parsed = ParsedWorkoutResponse.model_validate_json(response.text)

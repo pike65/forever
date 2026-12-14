@@ -9,7 +9,6 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     String,
-    Text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -55,7 +54,7 @@ class Workout(Base):
         ForeignKey("users.user_id", ondelete="CASCADE"), index=True
     )
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
-    raw_notes: Mapped[str | None] = mapped_column(Text)
+    is_succeeded: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
 
     # Relationships
     user: Mapped[BotUser] = relationship(back_populates="workouts")

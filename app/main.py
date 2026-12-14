@@ -12,6 +12,7 @@ from app.middlewares.db_session import DbSessionMiddleware
 
 # Routers
 from app.modules.users.routers import router as users_router
+from app.modules.workouts.routers import router as workouts_router
 
 bot = Bot(
     token=settings.BOT_TOKEN,
@@ -39,6 +40,7 @@ async def main() -> None:
 
     dp.update.middleware(DbSessionMiddleware(session_pool=async_session_factory))
     dp.include_router(users_router)
+    dp.include_router(workouts_router)
 
     dp.startup.register(on_startup)
     dp.shutdown.register(on_shutdown)
