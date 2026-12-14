@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     )
 
     BOT_TOKEN: str
+    GEMINI_API_KEY: str
     DB_USER: str
     DB_PASSWORD: str
     DB_HOST: str
