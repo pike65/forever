@@ -154,7 +154,11 @@ async def finish_workout(
     )
 
 
-@router.message(StateFilter(WorkoutStates.recording), F.text)
+@router.message(
+    StateFilter(WorkoutStates.recording),
+    F.text,
+    ~F.text.startswith("/"),
+)
 async def collect_workout_note(message: Message, state: FSMContext) -> None:
     if not message.text:
         return
