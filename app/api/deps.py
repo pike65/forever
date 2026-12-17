@@ -2,12 +2,15 @@ from collections.abc import AsyncGenerator
 from typing import Annotated
 
 from aiogram.utils.web_app import WebAppInitData, safe_parse_webapp_init_data
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, HTTPException, Security, status
+from fastapi.security import APIKeyHeader
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.database.db import async_session_factory
 from app.database.models import BotUser
+
+api_key_header = APIKeyHeader(name="Authorization", auto_error=False)
 
 
 async def get_db() -> AsyncGenerator[AsyncSession]:
@@ -70,8 +73,9 @@ def verify_telegram_init_data(authorization: str | None) -> int:
 
 async def get_current_user(
     session: DbSession,
-    authorization: Annotated[str | None, Header()] = None,
+    authorization: Annotated[str | None, Security(api_key_header)] = None,
 ) -> BotUser:
+    """FastAPI dependency that authenticates the Telegram user and loads their DB record."""
     user_id = verify_telegram_init_data(authorization)
     user = await session.get(BotUser, user_id)
     if not user:

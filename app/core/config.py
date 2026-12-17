@@ -24,6 +24,7 @@ class Settings(BaseSettings):
 
     # Mini app
     MINI_APP_URL: str | None = None
+    DEBUG: bool = False
 
     @computed_field
     @property

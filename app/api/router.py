@@ -1,8 +1,14 @@
 from fastapi import APIRouter
 
 from app.api.deps import CurrentUser
+from app.api.export import router as export_router
+from app.api.stats import router as stats_router
+from app.api.workouts import router as workouts_router
 
 api_router = APIRouter(prefix="/api")
+api_router.include_router(workouts_router)
+api_router.include_router(stats_router)
+api_router.include_router(export_router)
 
 
 @api_router.get("/health")
