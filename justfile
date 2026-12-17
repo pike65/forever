@@ -5,6 +5,11 @@ default:
 tree:
     tree -I "__pycache__|*.pyc"
 
+# Format and lint code
+check:
+    uv run ruff format .
+    uv run ruff check . --fix
+
 # Start PostgreSQL 18 only
 db:
     docker compose up -d db
@@ -13,15 +18,10 @@ db:
 down:
     docker compose down -v
 
-# Run bot locally in foreground (Ctrl+C to stop)
+# Run bot only
 bot:
     uv run python -m app.main
 
-# Watch live colored logs from background bot
-logs:
-    tail -f bot.log
-
-# Format and lint code
-check:
-    uv run ruff format .
-    uv run ruff check . --fix
+# Run bot and api
+run:
+    uv run python -m app.main

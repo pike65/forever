@@ -1,4 +1,12 @@
-from aiogram.types import KeyboardButton, ReplyKeyboardMarkup
+from aiogram.types import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    KeyboardButton,
+    ReplyKeyboardMarkup,
+    WebAppInfo,
+)
+
+from app.core.config import settings
 
 BTN_START_WORKOUT = "🧊 START WORKOUT"
 BTN_FINISH_WORKOUT = "✅ FINISH WORKOUT"
@@ -21,4 +29,19 @@ def get_recording_workout_kb() -> ReplyKeyboardMarkup:
             ]
         ],
         resize_keyboard=True,
+    )
+
+
+def get_mini_app_inline_kb() -> InlineKeyboardMarkup | None:
+    if not settings.MINI_APP_URL:
+        return None
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="📊 Open Workout Dashboard",
+                    web_app=WebAppInfo(url=settings.MINI_APP_URL),
+                )
+            ]
+        ]
     )
