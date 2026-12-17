@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>4ever</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23f4f4f5'/%3E%3Cpath d='M14.5 6L7 14.5h10M14.5 6v12' fill='none' stroke='%230c0c0e' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="brand">
+        <svg
+          class="brand-logo"
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+        >
+          <rect width="24" height="24" rx="5" fill="#f4f4f5" />
+          <path
+            d="M14.5 6L7 14.5h10M14.5 6v12"
+            stroke="#0c0c0e"
+            stroke-width="2.3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span class="brand-name">4ever</span>
+        <span class="brand-divider">/</span>
+        <h1 id="page-title">Workouts</h1>
+      </div>
+      <span id="user-badge" class="badge">Loading</span>
+    </header>
+
+    <main class="container">
+      <!-- TAB 1: WORKOUTS HISTORY -->
+      <section id="tab-workouts" class="tab-panel active">
+        <div class="controls-row">
+          <select id="period-select" class="control-select">
+            <option value="2w" selected>Last 2 weeks</option>
+            <option value="1m">Last month</option>
+            <option value="6m">Last 6 months</option>
+            <option value="1y">Last year</option>
+            <option value="all">All time</option>
+          </select>
+          <button id="sort-toggle" class="control-btn" data-sort="desc">
+            <span id="sort-label">Newest</span>
+            <svg
+              class="sort-icon"
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 5v14M6 13l6 6 6-6" />
+            </svg>
+          </button>
+        </div>
+
+        <div id="workouts-list" class="card-list">
+          <p class="muted">Loading workouts…</p>
+        </div>
+      </section>
+
+      <!-- TAB 2: GENERAL STATS -->
+      <section id="tab-stats" class="tab-panel">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Workouts</span>
+            <span class="stat-value" id="stat-workouts">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Total Sets</span>
+            <span class="stat-value" id="stat-sets">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Total Reps</span>
+            <span class="stat-value" id="stat-reps">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Volume (kg)</span>
+            <span class="stat-value" id="stat-volume">0</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: PROGRESS & EXPORT -->
+      <section id="tab-progress" class="tab-panel">
+        <div class="card">
+          <label for="exercise-select" class="field-label"
+            >Exercise Progression</label
+          >
+          <select id="exercise-select" class="control-select full-width">
+            <option value="">Select an exercise…</option>
+          </select>
+
+          <div class="metric-toggle">
+            <button class="metric-btn active" data-metric="max_weight">
+              Max Weight
+            </button>
+            <button class="metric-btn" data-metric="total_volume">
+              Volume
+            </button>
+            <button class="metric-btn" data-metric="best_reps">
+              Best Reps
+            </button>
+          </div>
+
+          <div class="chart-wrap">
+            <canvas id="progress-chart"></canvas>
+          </div>
+          <p id="chart-empty" class="muted hidden">
+            No data yet for this exercise.
+          </p>
+        </div>
+
+        <div class="card export-card">
+          <h3>Export History</h3>
+          <p class="muted">
+            Download your complete training log as CSV or PDF.
+          </p>
+          <div class="export-actions">
+            <button id="export-csv" class="btn-primary">Export CSV</button>
+            <button id="export-pdf" class="btn-secondary">Export PDF</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- WORKOUT DETAIL / EDIT MODAL -->
+    <div id="workout-modal" class="modal hidden">
+      <div class="modal-backdrop" id="modal-close-bg"></div>
+      <div class="modal-sheet">
+        <div class="modal-header">
+          <div>
+            <h2 id="modal-title">Workout</h2>
+            <span id="modal-date" class="muted"></span>
+          </div>
+          <button id="modal-close" class="icon-btn" aria-label="Close">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="sets-col-header">
+          <span>Exercise</span>
+          <span>Weight</span>
+          <span>Reps</span>
+          <span></span>
+        </div>
+        <div id="modal-sets" class="modal-sets"></div>
+
+        <div class="modal-footer">
+          <button id="modal-delete" class="btn-danger">Delete</button>
+          <button id="modal-save" class="btn-primary">Save Changes</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM TAB BAR -->
+    <nav class="tab-bar">
+      <button class="tab-btn active" data-tab="workouts">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="3" y="4" width="18" height="18" rx="3" />
+          <path d="M8 10h8M8 14h5" />
+        </svg>
+        <small>History</small>
+      </button>
+      <button class="tab-btn" data-tab="stats">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M4 20V10M10 20V4M16 20v-6M22 20H2" />
+        </svg>
+        <small>Stats</small>
+      </button>
+      <button class="tab-btn" data-tab="progress">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M3 17l6-6 4 4 8-8" />
+          <path d="M17 7h4v4" />
+        </svg>
+        <small>Progress</small>
+      </button>
+    </nav>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>

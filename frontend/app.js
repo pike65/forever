@@ -1,0 +1,412 @@
+const tg = window.Telegram?.WebApp;
+if (tg) {
+  tg.ready();
+  tg.expand();
+}
+
+function getAuthHeader() {
+  if (tg && tg.initData) {
+    return `tma ${tg.initData}`;
+  }
+  const devId = new URLSearchParams(window.location.search).get("dev_user_id");
+  if (devId) {
+    return `dev ${devId}`;
+  }
+  return "";
+}
+
+async function apiFetch(path, options = {}) {
+  const headers = {
+    Authorization: getAuthHeader(),
+    ...(options.headers || {}),
+  };
+  const res = await fetch(path, { ...options, headers });
+  if (!res.ok) {
+    let detail = `Request failed (${res.status})`;
+    try {
+      const err = await res.json();
+      detail = err.detail || detail;
+    } catch (_) {}
+    throw new Error(detail);
+  }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add("hidden"), 2500);
+}
+
+function formatDate(iso) {
+  return new Date(iso).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+// State
+let currentSort = "desc";
+let currentWorkout = null;
+let currentMetric = "max_weight";
+let progressData = [];
+let chartInstance = null;
+
+// --- TAB NAVIGATION ---
+document.querySelectorAll(".tab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const tab = btn.dataset.tab;
+    document
+      .querySelectorAll(".tab-btn")
+      .forEach((b) => b.classList.toggle("active", b === btn));
+    document
+      .querySelectorAll(".tab-panel")
+      .forEach((p) => p.classList.toggle("active", p.id === `tab-${tab}`));
+
+    const titles = {
+      workouts: "Workouts",
+      stats: "Stats",
+      progress: "Progress",
+    };
+    document.getElementById("page-title").textContent = titles[tab];
+
+    if (tab === "stats") loadStats();
+    if (tab === "progress") loadExercises();
+  });
+});
+
+// --- LOAD USER ---
+async function loadMe() {
+  try {
+    const me = await apiFetch("/api/me");
+    document.getElementById("user-badge").textContent =
+      me.first_name || me.username || `#${me.user_id}`;
+  } catch (err) {
+    document.getElementById("user-badge").textContent = "Unauthorized";
+    showToast(err.message);
+  }
+}
+
+// --- TAB 1: WORKOUTS ---
+async function loadWorkouts() {
+  const period = document.getElementById("period-select").value;
+  const listEl = document.getElementById("workouts-list");
+  listEl.innerHTML = `<p class="muted">Loading…</p>`;
+
+  try {
+    const workouts = await apiFetch(
+      `/api/workouts?period=${period}&sort=${currentSort}`,
+    );
+    if (!workouts.length) {
+      listEl.innerHTML = `<p class="muted">No workouts found for this period.</p>`;
+      return;
+    }
+
+    listEl.innerHTML = workouts
+      .map(
+        (w) => `
+      <div class="workout-card" data-id="${w.workout_id}">
+        <div>
+          <div class="workout-title">${formatDate(w.started_at)}</div>
+          <div class="workout-meta">${w.exercise_count} exercises · ${w.set_count} sets</div>
+        </div>
+        <div class="workout-volume">${w.total_volume.toLocaleString()} kg</div>
+      </div>
+    `,
+      )
+      .join("");
+
+    listEl.querySelectorAll(".workout-card").forEach((card) => {
+      card.addEventListener("click", () => openWorkoutModal(card.dataset.id));
+    });
+  } catch (err) {
+    listEl.innerHTML = `<p class="muted">${err.message}</p>`;
+  }
+}
+
+document
+  .getElementById("period-select")
+  .addEventListener("change", loadWorkouts);
+
+document.getElementById("sort-toggle").addEventListener("click", (e) => {
+  const btn = e.currentTarget;
+  currentSort = currentSort === "desc" ? "asc" : "desc";
+  btn.dataset.sort = currentSort;
+  document.getElementById("sort-label").textContent =
+    currentSort === "desc" ? "Newest" : "Oldest";
+  loadWorkouts();
+});
+
+// --- MODAL: DETAIL / EDIT / DELETE ---
+async function openWorkoutModal(workoutId) {
+  try {
+    const detail = await apiFetch(`/api/workouts/${workoutId}`);
+    currentWorkout = detail;
+    document.getElementById("modal-title").textContent =
+      `Workout #${detail.workout_id}`;
+    document.getElementById("modal-date").textContent = formatDate(
+      detail.started_at,
+    );
+    renderModalSets();
+    document.getElementById("workout-modal").classList.remove("hidden");
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+function renderModalSets() {
+  const container = document.getElementById("modal-sets");
+  container.innerHTML = currentWorkout.sets
+    .map(
+      (s, i) => `
+    <div class="set-edit-row" data-index="${i}">
+      <span class="set-edit-name">${s.display_name}</span>
+      <label class="input-pill" title="Weight (kg)">
+        <svg class="input-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" />
+        </svg>
+        <input class="set-input weight-input" type="number" inputmode="decimal" step="0.5" min="0" value="${s.weight}" aria-label="Weight in kg" />
+        <span class="input-unit">kg</span>
+      </label>
+      <label class="input-pill" title="Reps">
+        <svg class="input-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M17 2l4 4-4 4" />
+          <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+          <path d="M7 22l-4-4 4-4" />
+          <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+        </svg>
+        <input class="set-input reps-input" type="number" inputmode="numeric" step="1" min="1" value="${s.reps}" aria-label="Reps" />
+      </label>
+      <button class="remove-set-btn" data-index="${i}" title="Remove" aria-label="Remove set">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M18 6L6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+  `,
+    )
+    .join("");
+
+  container.querySelectorAll(".weight-input").forEach((input, i) => {
+    input.addEventListener("input", () => {
+      currentWorkout.sets[i].weight = parseFloat(input.value) || 0;
+    });
+  });
+  container.querySelectorAll(".reps-input").forEach((input, i) => {
+    input.addEventListener("input", () => {
+      currentWorkout.sets[i].reps = parseInt(input.value, 10) || 1;
+    });
+  });
+  container.querySelectorAll(".remove-set-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = parseInt(btn.dataset.index, 10);
+      currentWorkout.sets.splice(idx, 1);
+      renderModalSets();
+    });
+  });
+}
+
+function closeModal() {
+  document.getElementById("workout-modal").classList.add("hidden");
+  currentWorkout = null;
+}
+
+document.getElementById("modal-close").addEventListener("click", closeModal);
+document.getElementById("modal-close-bg").addEventListener("click", closeModal);
+
+document.getElementById("modal-save").addEventListener("click", async () => {
+  if (!currentWorkout) return;
+  try {
+    await apiFetch(`/api/workouts/${currentWorkout.workout_id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sets: currentWorkout.sets.map((s) => ({
+          exercise_name: s.exercise_name,
+          weight: s.weight,
+          reps: s.reps,
+        })),
+      }),
+    });
+    showToast("Workout updated!");
+    closeModal();
+    loadWorkouts();
+  } catch (err) {
+    showToast(err.message);
+  }
+});
+
+document.getElementById("modal-delete").addEventListener("click", async () => {
+  if (!currentWorkout) return;
+  try {
+    await apiFetch(`/api/workouts/${currentWorkout.workout_id}`, {
+      method: "DELETE",
+    });
+    showToast("Workout deleted.");
+    closeModal();
+    loadWorkouts();
+  } catch (err) {
+    showToast(err.message);
+  }
+});
+
+// --- TAB 2: GENERAL STATS ---
+async function loadStats() {
+  try {
+    const s = await apiFetch("/api/stats/summary");
+    document.getElementById("stat-workouts").textContent = s.total_workouts;
+    document.getElementById("stat-sets").textContent = s.total_sets;
+    document.getElementById("stat-reps").textContent =
+      s.total_reps.toLocaleString();
+    document.getElementById("stat-volume").textContent =
+      s.total_volume_kg.toLocaleString();
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+// --- TAB 3: PROGRESS & CHARTS ---
+async function loadExercises() {
+  const select = document.getElementById("exercise-select");
+  try {
+    const list = await apiFetch("/api/stats/exercises");
+    const prev = select.value;
+    select.innerHTML = `<option value="">Select an exercise…</option>`;
+    list.forEach((ex) => {
+      const opt = document.createElement("option");
+      opt.value = ex.exercise_name;
+      opt.textContent = `${ex.display_name} (${ex.total_sets} sets)`;
+      select.appendChild(opt);
+    });
+    if (prev && list.some((e) => e.exercise_name === prev)) {
+      select.value = prev;
+      loadProgressChart(prev);
+    } else if (list.length > 0) {
+      select.value = list[0].exercise_name;
+      loadProgressChart(select.value);
+    } else {
+      progressData = [];
+      renderChart();
+    }
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+document.getElementById("exercise-select").addEventListener("change", (e) => {
+  if (e.target.value) {
+    loadProgressChart(e.target.value);
+  } else {
+    progressData = [];
+    renderChart();
+  }
+});
+
+document.querySelectorAll(".metric-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    currentMetric = btn.dataset.metric;
+    document
+      .querySelectorAll(".metric-btn")
+      .forEach((b) => b.classList.toggle("active", b === btn));
+    renderChart();
+  });
+});
+
+async function loadProgressChart(exerciseName) {
+  try {
+    progressData = await apiFetch(`/api/stats/exercises/${exerciseName}`);
+    renderChart();
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+function renderChart() {
+  const emptyEl = document.getElementById("chart-empty");
+  const canvas = document.getElementById("progress-chart");
+
+  if (!progressData.length) {
+    emptyEl.classList.remove("hidden");
+    if (chartInstance) {
+      chartInstance.destroy();
+      chartInstance = null;
+    }
+    return;
+  }
+  emptyEl.classList.add("hidden");
+
+  const labels = progressData.map((p) => formatDate(p.date));
+  const values = progressData.map((p) => p[currentMetric]);
+
+  if (chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(canvas, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: currentMetric.replace("_", " "),
+          data: values,
+          borderColor: "#3b82f6",
+          backgroundColor: "rgba(59, 130, 246, 0.12)",
+          tension: 0.3,
+          fill: true,
+          pointRadius: 3.5,
+          pointBackgroundColor: "#3b82f6",
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: {
+          ticks: { color: "#8a8a93", font: { family: "Inter", size: 11 } },
+          grid: { display: false },
+        },
+        y: {
+          ticks: { color: "#8a8a93", font: { family: "Inter", size: 11 } },
+          grid: { color: "rgba(255, 255, 255, 0.06)" },
+          beginAtZero: true,
+        },
+      },
+    },
+  });
+}
+
+// --- EXPORTS ---
+async function downloadExport(format) {
+  try {
+    const res = await fetch(`/api/export/${format}`, {
+      headers: { Authorization: getAuthHeader() },
+    });
+    if (!res.ok) throw new Error(`Export failed (${res.status})`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `4ever_workouts.${format}`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`${format.toUpperCase()} downloaded!`);
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+document
+  .getElementById("export-csv")
+  .addEventListener("click", () => downloadExport("csv"));
+document
+  .getElementById("export-pdf")
+  .addEventListener("click", () => downloadExport("pdf"));
+
+// Init
+loadMe();
+loadWorkouts();
