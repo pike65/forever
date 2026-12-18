@@ -111,7 +111,7 @@ async def finish_workout(
         await state.set_state(WorkoutStates.recording)
         await state.update_data(notes=notes)
         await status_msg.edit_text(
-            "❌ AI service is temporarily busy. Your notes are still kept: try pressing <b>FINISH WORKOUT ✅</b> again in a moment."
+            "❌ AI service is temporarily busy. Your notes are still kept: try pressing <b>✅ FINISH WORKOUT</b> again in a moment."
         )
         return
 
