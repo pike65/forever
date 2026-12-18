@@ -21,6 +21,6 @@ async def cmd_start(message: Message, session: AsyncSession) -> None:
     mini_app_kb = get_mini_app_inline_kb()
     if mini_app_kb:
         await message.answer(
-            "Track your progress, edit sets, or export your history:",
+            "See workouts and track progress in the app:",
             reply_markup=mini_app_kb,
         )

@@ -20,6 +20,21 @@ def get_start_workout_kb() -> ReplyKeyboardMarkup:
     )
 
 
+def get_mini_app_inline_kb() -> InlineKeyboardMarkup | None:
+    if not settings.MINI_APP_URL:
+        return None
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="🔮 APP",
+                    web_app=WebAppInfo(url=settings.MINI_APP_URL),
+                )
+            ]
+        ]
+    )
+
+
 def get_recording_workout_kb() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
@@ -29,19 +44,4 @@ def get_recording_workout_kb() -> ReplyKeyboardMarkup:
             ]
         ],
         resize_keyboard=True,
-    )
-
-
-def get_mini_app_inline_kb() -> InlineKeyboardMarkup | None:
-    if not settings.MINI_APP_URL:
-        return None
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text="📊 Open Workout Dashboard",
-                    web_app=WebAppInfo(url=settings.MINI_APP_URL),
-                )
-            ]
-        ]
     )
