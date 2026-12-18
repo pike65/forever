@@ -1,3 +1,4 @@
+from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
@@ -57,6 +58,28 @@ async def list_workouts(
     stmt = stmt.order_by(order_col)
 
     rows = (await session.execute(stmt)).all()
+    workout_ids = [r.workout_id for r in rows]
+
+    exercises_by_workout: dict[int, list[str]] = defaultdict(list)
+    categories_by_workout: dict[int, list[str]] = defaultdict(list)
+
+    if workout_ids:
+        meta_stmt = (
+            select(
+                WorkoutSet.workout_id,
+                Exercise.display_name,
+                Exercise.category,
+            )
+            .join(Exercise, Exercise.exercise_name == WorkoutSet.exercise_name)
+            .where(WorkoutSet.workout_id.in_(workout_ids))
+            .order_by(WorkoutSet.workout_id, asc(WorkoutSet.set_order))
+        )
+        for wid, display_name, category in (await session.execute(meta_stmt)).all():
+            if display_name not in exercises_by_workout[wid]:
+                exercises_by_workout[wid].append(display_name)
+            if category and category not in categories_by_workout[wid]:
+                categories_by_workout[wid].append(category)
+
     return [
         WorkoutSummaryOut(
             workout_id=r.workout_id,
@@ -64,6 +87,8 @@ async def list_workouts(
             set_count=r.set_count,
             exercise_count=r.exercise_count,
             total_volume=round(float(r.total_volume), 2),
+            exercises=exercises_by_workout[r.workout_id],
+            categories=categories_by_workout[r.workout_id],
         )
         for r in rows
     ]

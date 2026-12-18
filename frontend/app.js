@@ -4,6 +4,8 @@ if (tg) {
   tg.expand();
 }
 
+const LOCALE = "en-US";
+
 function getAuthHeader() {
   if (tg && tg.initData) {
     return `tma ${tg.initData}`;
@@ -71,13 +73,62 @@ function showToast(msg, duration = 3000) {
   toastTimer = setTimeout(() => el.classList.add("hidden"), duration);
 }
 
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function formatNumber(value) {
+  return Number(value ?? 0).toLocaleString(LOCALE);
+}
+
 function formatDate(iso) {
-  return new Date(iso).toLocaleDateString(undefined, {
+  return new Date(iso).toLocaleDateString(LOCALE, {
+    weekday: "short",
     month: "short",
     day: "numeric",
     year: "numeric",
   });
 }
+
+function formatDateShort(iso) {
+  return new Date(iso).toLocaleDateString(LOCALE, {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function formatTime(iso) {
+  return new Date(iso).toLocaleTimeString(LOCALE, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function formatDateTime(iso) {
+  return `${formatDate(iso)} · ${formatTime(iso)}`;
+}
+
+function pluralize(count, singular, plural = `${singular}s`) {
+  return `${formatNumber(count)} ${count === 1 ? singular : plural}`;
+}
+
+function formatWorkoutTitle(workout) {
+  const names = Array.isArray(workout.exercises) ? workout.exercises : [];
+  if (!names.length) return `Workout #${workout.workout_id}`;
+  if (names.length <= 2) return names.join(" · ");
+  return `${names.slice(0, 2).join(" · ")} +${names.length - 2}`;
+}
+
+const METRIC_LABELS = {
+  max_weight: "Max Weight (kg)",
+  total_volume: "Total Volume (kg)",
+  best_reps: "Best Reps",
+};
 
 // State
 let currentSort = "desc";
@@ -137,17 +188,22 @@ async function loadWorkouts() {
     }
 
     listEl.innerHTML = workouts
-      .map(
-        (w) => `
+      .map((w) => {
+        const hasVolume = w.total_volume > 0;
+        const volumeText = hasVolume
+          ? `${formatNumber(w.total_volume)} kg`
+          : "BW";
+        return `
       <div class="workout-card" data-id="${w.workout_id}">
-        <div>
-          <div class="workout-title">${formatDate(w.started_at)}</div>
-          <div class="workout-meta">${w.exercise_count} exercises · ${w.set_count} sets</div>
+        <div class="workout-info">
+          <div class="workout-title">${escapeHtml(formatWorkoutTitle(w))}</div>
+          <div class="workout-meta">${escapeHtml(formatDateTime(w.started_at))}</div>
+          <div class="workout-submeta">${pluralize(w.exercise_count, "exercise")} · ${pluralize(w.set_count, "set")}</div>
         </div>
-        <div class="workout-volume">${w.total_volume.toLocaleString()} kg</div>
+        <div class="workout-volume${hasVolume ? "" : " bw"}" title="${hasVolume ? "Total volume" : "Bodyweight"}">${volumeText}</div>
       </div>
-    `,
-      )
+    `;
+      })
       .join("");
 
     listEl.querySelectorAll(".workout-card").forEach((card) => {
@@ -179,7 +235,7 @@ async function openWorkoutModal(workoutId) {
     currentWorkout = detail;
     document.getElementById("modal-title").textContent =
       `Workout #${detail.workout_id}`;
-    document.getElementById("modal-date").textContent = formatDate(
+    document.getElementById("modal-date").textContent = formatDateTime(
       detail.started_at,
     );
     renderModalSets();
@@ -195,12 +251,12 @@ function renderModalSets() {
     .map(
       (s, i) => `
     <div class="set-edit-row" data-index="${i}">
-      <span class="set-edit-name">${s.display_name}</span>
+      <span class="set-edit-name">${escapeHtml(s.display_name)}</span>
       <label class="input-pill" title="Weight (kg)">
         <svg class="input-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" />
         </svg>
-        <input class="set-input weight-input" type="number" inputmode="decimal" step="0.5" min="0" value="${s.weight ?? ""}" aria-label="Weight in kg" />
+        <input class="set-input weight-input" type="number" inputmode="decimal" step="0.5" min="0" value="${escapeHtml(s.weight ?? "")}" aria-label="Weight in kg" />
         <span class="input-unit">kg</span>
       </label>
       <label class="input-pill" title="Reps">
@@ -210,7 +266,7 @@ function renderModalSets() {
           <path d="M7 22l-4-4 4-4" />
           <path d="M21 13v1a4 4 0 0 1-4 4H3" />
         </svg>
-        <input class="set-input reps-input" type="number" inputmode="numeric" step="1" min="1" value="${s.reps ?? ""}" aria-label="Reps" />
+        <input class="set-input reps-input" type="number" inputmode="numeric" step="1" min="1" value="${escapeHtml(s.reps ?? "")}" aria-label="Reps" />
       </label>
       <button class="remove-set-btn" data-index="${i}" title="Remove" aria-label="Remove set">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -222,8 +278,6 @@ function renderModalSets() {
     )
     .join("");
 
-  // Keep raw strings in memory while editing so removing another set
-  // doesn't wipe or overwrite an in-progress input.
   container.querySelectorAll(".weight-input").forEach((input, i) => {
     input.addEventListener("input", () => {
       currentWorkout.sets[i].weight = input.value;
@@ -271,7 +325,7 @@ document.getElementById("modal-save").addEventListener("click", async () => {
       return;
     }
     if (rawR === "" || !Number.isInteger(reps) || reps < 1) {
-      showToast(`Set ${i + 1}: reps must be a whole number ≥ 1.`);
+      showToast(`Set ${i + 1}: reps must be a whole number >= 1.`);
       return;
     }
 
@@ -314,12 +368,18 @@ document.getElementById("modal-delete").addEventListener("click", async () => {
 async function loadStats() {
   try {
     const s = await apiFetch("/api/stats/summary");
-    document.getElementById("stat-workouts").textContent = s.total_workouts;
-    document.getElementById("stat-sets").textContent = s.total_sets;
-    document.getElementById("stat-reps").textContent =
-      s.total_reps.toLocaleString();
-    document.getElementById("stat-volume").textContent =
-      s.total_volume_kg.toLocaleString();
+    document.getElementById("stat-workouts").textContent = formatNumber(
+      s.total_workouts,
+    );
+    document.getElementById("stat-sets").textContent = formatNumber(
+      s.total_sets,
+    );
+    document.getElementById("stat-reps").textContent = formatNumber(
+      s.total_reps,
+    );
+    document.getElementById("stat-volume").textContent = formatNumber(
+      s.total_volume_kg,
+    );
   } catch (err) {
     showToast(err.message);
   }
@@ -335,7 +395,7 @@ async function loadExercises() {
     list.forEach((ex) => {
       const opt = document.createElement("option");
       opt.value = ex.exercise_name;
-      opt.textContent = `${ex.display_name} (${ex.total_sets} sets)`;
+      opt.textContent = `${ex.display_name} (${pluralize(ex.total_sets, "set")})`;
       select.appendChild(opt);
     });
     if (prev && list.some((e) => e.exercise_name === prev)) {
@@ -395,8 +455,9 @@ function renderChart() {
   }
   emptyEl.classList.add("hidden");
 
-  const labels = progressData.map((p) => formatDate(p.date));
+  const labels = progressData.map((p) => formatDateShort(p.date));
   const values = progressData.map((p) => p[currentMetric]);
+  const label = METRIC_LABELS[currentMetric] || currentMetric;
 
   if (chartInstance) chartInstance.destroy();
   chartInstance = new Chart(canvas, {
@@ -405,7 +466,7 @@ function renderChart() {
       labels,
       datasets: [
         {
-          label: currentMetric.replace("_", " "),
+          label,
           data: values,
           borderColor: "#3b82f6",
           backgroundColor: "rgba(59, 130, 246, 0.12)",
@@ -419,14 +480,29 @@ function renderChart() {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: (items) => {
+              const point = progressData[items[0]?.dataIndex];
+              return point ? formatDateTime(point.date) : "";
+            },
+            label: (ctx) => `${label}: ${formatNumber(ctx.parsed.y)}`,
+          },
+        },
+      },
       scales: {
         x: {
           ticks: { color: "#8a8a93", font: { family: "Inter", size: 11 } },
           grid: { display: false },
         },
         y: {
-          ticks: { color: "#8a8a93", font: { family: "Inter", size: 11 } },
+          ticks: {
+            color: "#8a8a93",
+            font: { family: "Inter", size: 11 },
+            callback: (val) => formatNumber(val),
+          },
           grid: { color: "rgba(255, 255, 255, 0.06)" },
           beginAtZero: true,
         },

@@ -49,6 +49,13 @@ Convert raw, messy gym notes (in any language, e.g., English or Russian) into st
        - "армейский жим" -> `overhead_press` ("Barbell Overhead Press")
        - "разгибания на блоке на трицепс" -> `tricep_cable_pushdown` ("Tricep Cable Pushdown")
    - Use clean `snake_case` for `exercise_name` and Title Case for `display_name`.
+   
+5. LANGUAGE & NAMING RULES (MANDATORY):
+- Accept user workout notes written in ANY language (English, Russian, Kazakh, slang, abbreviations, typos).
+- ALWAYS translate and return ALL text fields strictly in English (ASCII only):
+  - `exercise_name`: lowercase English snake_case slug (e.g., "barbell_bench_press", "pull_ups", "push_ups"). Never use Cyrillic or non-ASCII characters.
+  - `display_name`: standard English Title Case name (e.g., "Barbell Bench Press", "Pull Ups", "Push Ups").
+  - `category`: one standard English muscle group (e.g., "Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Full Body", "Cardio").
 """
 
 

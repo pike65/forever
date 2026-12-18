@@ -117,6 +117,12 @@ body {
 
 .control-select {
   flex: 1;
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238a8a93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
 }
 
 .control-btn {
@@ -171,26 +177,56 @@ body {
   background: var(--surface-2);
 }
 
+.workout-info {
+  min-width: 0;
+  flex: 1;
+  padding-right: 12px;
+}
+
 .workout-title {
   font-weight: 600;
-  font-size: 14px;
+  font-size: 15px;
   letter-spacing: -0.01em;
-  margin-bottom: 3px;
+  color: var(--text);
+  margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .workout-meta {
+  font-size: 14px;
+  font-weight: 500;
+  color: #e4e4e7;
+  margin-bottom: 3px;
+}
+
+.workout-submeta {
   font-size: 12px;
   color: var(--text-muted);
 }
 
-.workout-volume {
-  font-weight: 600;
+#modal-date {
+  display: block;
+  margin-top: 3px;
   font-size: 14px;
+  font-weight: 500;
+  color: #e4e4e7;
+}
+
+.workout-volume {
+  flex-shrink: 0;
+  font-weight: 600;
+  font-size: 13px;
   color: var(--text);
   background: var(--surface-2);
   padding: 5px 10px;
   border-radius: 8px;
   border: 1px solid var(--border);
+}
+
+.workout-volume.bw {
+  color: var(--text-muted);
 }
 
 .stats-grid {

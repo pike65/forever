@@ -9,6 +9,8 @@ class WorkoutSummaryOut(BaseModel):
     set_count: int
     exercise_count: int
     total_volume: float
+    exercises: list[str] = Field(default_factory=list)
+    categories: list[str] = Field(default_factory=list)
 
 
 class WorkoutSetOut(BaseModel):
