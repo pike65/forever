@@ -15,31 +15,60 @@ function getAuthHeader() {
   return "";
 }
 
+async function parseErrorMessage(res) {
+  let message = `Request failed (${res.status})`;
+  try {
+    const data = await res.json();
+    if (typeof data?.detail === "string") {
+      message = data.detail;
+    } else if (Array.isArray(data?.detail)) {
+      message = data.detail
+        .map((err) => {
+          const msg = err?.msg || "Invalid value";
+          const field = Array.isArray(err?.loc)
+            ? err.loc.filter((p) => p !== "body").join(".")
+            : "";
+          return field ? `${field}: ${msg}` : msg;
+        })
+        .join(" · ");
+    } else if (data?.detail && typeof data.detail === "object") {
+      message = data.detail.message || JSON.stringify(data.detail);
+    } else if (typeof data?.message === "string") {
+      message = data.message;
+    }
+  } catch (_) {
+    if (res.status === 502 || res.status === 503) {
+      message = "Server is temporarily unavailable.";
+    }
+  }
+  return message;
+}
+
 async function apiFetch(path, options = {}) {
   const headers = {
     Authorization: getAuthHeader(),
     ...(options.headers || {}),
   };
-  const res = await fetch(path, { ...options, headers });
+  let res;
+  try {
+    res = await fetch(path, { ...options, headers });
+  } catch (_) {
+    throw new Error("Network error. Check your connection.");
+  }
   if (!res.ok) {
-    let detail = `Request failed (${res.status})`;
-    try {
-      const err = await res.json();
-      detail = err.detail || detail;
-    } catch (_) {}
-    throw new Error(detail);
+    throw new Error(await parseErrorMessage(res));
   }
   if (res.status === 204) return null;
   return res.json();
 }
 
 let toastTimer = null;
-function showToast(msg) {
+function showToast(msg, duration = 3000) {
   const el = document.getElementById("toast");
   el.textContent = msg;
   el.classList.remove("hidden");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add("hidden"), 2500);
+  toastTimer = setTimeout(() => el.classList.add("hidden"), duration);
 }
 
 function formatDate(iso) {
@@ -125,7 +154,8 @@ async function loadWorkouts() {
       card.addEventListener("click", () => openWorkoutModal(card.dataset.id));
     });
   } catch (err) {
-    listEl.innerHTML = `<p class="muted">${err.message}</p>`;
+    listEl.innerHTML = `<p class="muted"></p>`;
+    listEl.querySelector("p").textContent = err.message;
   }
 }
 
@@ -170,7 +200,7 @@ function renderModalSets() {
         <svg class="input-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" />
         </svg>
-        <input class="set-input weight-input" type="number" inputmode="decimal" step="0.5" min="0" value="${s.weight}" aria-label="Weight in kg" />
+        <input class="set-input weight-input" type="number" inputmode="decimal" step="0.5" min="0" value="${s.weight ?? ""}" aria-label="Weight in kg" />
         <span class="input-unit">kg</span>
       </label>
       <label class="input-pill" title="Reps">
@@ -180,7 +210,7 @@ function renderModalSets() {
           <path d="M7 22l-4-4 4-4" />
           <path d="M21 13v1a4 4 0 0 1-4 4H3" />
         </svg>
-        <input class="set-input reps-input" type="number" inputmode="numeric" step="1" min="1" value="${s.reps}" aria-label="Reps" />
+        <input class="set-input reps-input" type="number" inputmode="numeric" step="1" min="1" value="${s.reps ?? ""}" aria-label="Reps" />
       </label>
       <button class="remove-set-btn" data-index="${i}" title="Remove" aria-label="Remove set">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -192,14 +222,16 @@ function renderModalSets() {
     )
     .join("");
 
+  // Keep raw strings in memory while editing so removing another set
+  // doesn't wipe or overwrite an in-progress input.
   container.querySelectorAll(".weight-input").forEach((input, i) => {
     input.addEventListener("input", () => {
-      currentWorkout.sets[i].weight = parseFloat(input.value) || 0;
+      currentWorkout.sets[i].weight = input.value;
     });
   });
   container.querySelectorAll(".reps-input").forEach((input, i) => {
     input.addEventListener("input", () => {
-      currentWorkout.sets[i].reps = parseInt(input.value, 10) || 1;
+      currentWorkout.sets[i].reps = input.value;
     });
   });
   container.querySelectorAll(".remove-set-btn").forEach((btn) => {
@@ -221,17 +253,40 @@ document.getElementById("modal-close-bg").addEventListener("click", closeModal);
 
 document.getElementById("modal-save").addEventListener("click", async () => {
   if (!currentWorkout) return;
+  if (!currentWorkout.sets.length) {
+    showToast("Keep at least 1 set, or delete the workout.");
+    return;
+  }
+
+  const rows = document.querySelectorAll("#modal-sets .set-edit-row");
+  const sets = [];
+  for (let i = 0; i < rows.length; i++) {
+    const rawW = rows[i].querySelector(".weight-input").value.trim();
+    const rawR = rows[i].querySelector(".reps-input").value.trim();
+    const weight = Number(rawW);
+    const reps = Number(rawR);
+
+    if (rawW === "" || !Number.isFinite(weight) || weight < 0) {
+      showToast(`Set ${i + 1}: weight must be 0 or higher.`);
+      return;
+    }
+    if (rawR === "" || !Number.isInteger(reps) || reps < 1) {
+      showToast(`Set ${i + 1}: reps must be a whole number ≥ 1.`);
+      return;
+    }
+
+    sets.push({
+      exercise_name: currentWorkout.sets[i].exercise_name,
+      weight,
+      reps,
+    });
+  }
+
   try {
     await apiFetch(`/api/workouts/${currentWorkout.workout_id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        sets: currentWorkout.sets.map((s) => ({
-          exercise_name: s.exercise_name,
-          weight: s.weight,
-          reps: s.reps,
-        })),
-      }),
+      body: JSON.stringify({ sets }),
     });
     showToast("Workout updated!");
     closeModal();
@@ -383,10 +438,16 @@ function renderChart() {
 // --- EXPORTS ---
 async function downloadExport(format) {
   try {
-    const res = await fetch(`/api/export/${format}`, {
-      headers: { Authorization: getAuthHeader() },
-    });
-    if (!res.ok) throw new Error(`Export failed (${res.status})`);
+    let res;
+    try {
+      res = await fetch(`/api/export/${format}`, {
+        headers: { Authorization: getAuthHeader() },
+      });
+    } catch (_) {
+      throw new Error("Network error. Check your connection.");
+    }
+    if (!res.ok) throw new Error(await parseErrorMessage(res));
+
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

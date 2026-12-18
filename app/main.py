@@ -9,8 +9,9 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import MenuButtonWebApp, WebAppInfo
-from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from loguru import logger
 
@@ -22,6 +23,36 @@ from app.middlewares.db_session import DbSessionMiddleware
 # Bot routers
 from app.modules.users.routers import router as users_router
 from app.modules.workouts.routers import router as workouts_router
+
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+
+
+def _format_validation_error(err: dict) -> str:
+    loc = [p for p in err.get("loc", ()) if p not in ("body", "query", "path")]
+
+    # Turn ["sets", 0, "weight"] -> "Set 1 weight"
+    if len(loc) >= 3 and loc[0] == "sets" and isinstance(loc[1], int):
+        label = f"Set {loc[1] + 1} {loc[2]}"
+    elif loc:
+        label = ".".join(str(p) for p in loc).replace("_", " ").capitalize()
+    else:
+        label = "Input"
+
+    err_type = err.get("type", "")
+    ctx = err.get("ctx") or {}
+    friendly = {
+        "missing": "is required.",
+        "greater_than_equal": f"must be at least {ctx.get('ge', 0)}.",
+        "greater_than": f"must be greater than {ctx.get('gt', 0)}.",
+        "int_parsing": "must be a whole number.",
+        "float_parsing": "must be a valid number.",
+        "json_invalid": "Invalid JSON payload.",
+    }
+    if err_type == "json_invalid":
+        return friendly["json_invalid"]
+
+    reason = friendly.get(err_type, err.get("msg", "is invalid."))
+    return f"{label} {reason}"
 
 
 @asynccontextmanager
@@ -68,9 +99,29 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
 
 
 app = FastAPI(title="4ever Workout Tracker API", lifespan=lifespan)
-app.include_router(api_router)
 
-FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+    _request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    messages = [_format_validation_error(err) for err in exc.errors()]
+    return JSONResponse(
+        status_code=422,
+        content={"detail": " ".join(messages) or "Invalid input."},
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    logger.exception(f"Unhandled error on {request.method} {request.url.path}: {exc}")
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "Something went wrong on the server. Please try again."},
+    )
+
+
+app.include_router(api_router)
 app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
 
 
