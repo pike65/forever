@@ -15,7 +15,7 @@ async def add_user_to_db(user_data: User, db: AsyncSession) -> str:
         name = escape(user_db.first_name or "there")
         return (
             f"Welcome back, <b>{name}</b>.\n\n"
-            f"Hit <b>Start Workout</b> below and send your workout session log "
+            f"Hit <b>START WORKOUT</b> below and send your workout session log "
             f"in plain text - <b>4ever</b> will structure and save it automatically.\n\n"
             f"<blockquote><i>Reminder: one workout session for every user per day  "
             f"due to AI request limitations.</i></blockquote>"
@@ -41,7 +41,7 @@ async def add_user_to_db(user_data: User, db: AsyncSession) -> str:
             f"and let AI parse, organize, and track your progress.\n\n"
             f"<blockquote><i>Note: each user gets one logged session per day "
             f"due to AI request limits - thus use it wisely.</i></blockquote>\n\n"
-            f"Tap <b>Start Workout</b> whenever you are ready."
+            f"Tap <b>START WORKOUT</b> whenever you are ready."
         )
     except IntegrityError:
         await db.rollback()

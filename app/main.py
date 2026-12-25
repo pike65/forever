@@ -70,11 +70,11 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     dp.include_router(users_router)
     dp.include_router(workouts_router)
 
-    # 3. Set persistent Telegram Menu Button if MINI_APP_URL is configured
+    # 3. Set mini-app button if URL is present
     if settings.MINI_APP_URL:
         await bot.set_chat_menu_button(
             menu_button=MenuButtonWebApp(
-                text="Dashboard",
+                text="App",
                 web_app=WebAppInfo(url=settings.MINI_APP_URL),
             )
         )
@@ -87,7 +87,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
 
     yield
 
-    # 5. Graceful shutdown
+    # 5. Shutdown
     logger.warning("Stopping bot and API...")
     await dp.stop_polling()
     polling_task.cancel()
@@ -98,7 +98,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     logger.info("Shutdown complete.")
 
 
-app = FastAPI(title="4ever Workout Tracker API", lifespan=lifespan)
+app = FastAPI(title="4ever API", lifespan=lifespan)
 
 
 @app.exception_handler(RequestValidationError)
