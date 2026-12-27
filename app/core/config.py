@@ -14,6 +14,7 @@ class Settings(BaseSettings):
 
     # LLM client
     GEMINI_API_KEY: str
+    GEMINI_AI_MODEL: str = "gemini-3.5-flash-lite"
 
     # Database credentials
     DB_USER: str

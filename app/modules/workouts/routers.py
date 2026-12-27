@@ -41,7 +41,7 @@ def _format_workout_receipt(sets: list, display_map: dict[str, str]) -> str:
             w_str = "Bodyweight" if weight == 0 else f"{weight:g} kg"
             parts.append(f"{w_str}: {' / '.join(reps_list)}")
 
-        lines.append(f"• <b>{name}</b> — {' | '.join(parts)}")
+        lines.append(f"• <b>{name}</b> - {' | '.join(parts)}")
 
     return "\n".join(lines)
 

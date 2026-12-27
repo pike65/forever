@@ -82,7 +82,7 @@ async def parse_workout_notes(
 
     try:
         response = await _client.aio.models.generate_content(
-            model="gemini-3.5-flash-lite",
+            model=settings.GEMINI_AI_MODEL,
             contents=user_prompt,
             config=types.GenerateContentConfig(
                 system_instruction=SYSTEM_PROMPT,

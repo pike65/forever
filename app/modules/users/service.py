@@ -15,9 +15,9 @@ async def add_user_to_db(user_data: User, db: AsyncSession) -> str:
         name = escape(user_db.first_name or "there")
         return (
             f"Welcome back, <b>{name}</b>.\n\n"
-            f"Hit <b>START WORKOUT</b> below and send your workout session log "
-            f"in plain text - <b>4ever</b> will structure and save it automatically.\n\n"
-            f"<blockquote><i>Reminder: one workout session for every user per day  "
+            f"Hit <b>START WORKOUT</b> below and send your workout session description "
+            f"in plain text\n\n"
+            f"<blockquote><i>Reminder: one workout session for every user per day "
             f"due to AI request limitations.</i></blockquote>"
         )
 
@@ -37,9 +37,9 @@ async def add_user_to_db(user_data: User, db: AsyncSession) -> str:
         name = escape(user.first_name or "there")
         return (
             f"Welcome to <b>4ever</b>, <b>{name}</b>.\n\n"
-            f"No spreadsheets, no forms. Just type your workout as a plain text "
-            f"and let AI parse, organize, and track your progress.\n\n"
-            f"<blockquote><i>Note: each user gets one logged session per day "
+            f"Type your workout as a plain text "
+            f"- app will parse and save eerything.\n\n"
+            f"<blockquote><i>Note: each user gets one workout session per day "
             f"due to AI request limits - thus use it wisely.</i></blockquote>\n\n"
             f"Tap <b>START WORKOUT</b> whenever you are ready."
         )
