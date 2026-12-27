@@ -12,8 +12,8 @@ app will parse it and save it properly using AI. You can see your workout histor
 <div align="center">
 <table>
   <tr>
-    <td align="center"><b>Welcome &amp; Menu</b><br><br><img src="assets/bot-welcome.png" alt="Bot Welcome" width="260"></td>
-    <td align="center"><b>Plain-Text Logging</b><br><br><img src="assets/workout-log.png" alt="Workout Logging" width="260"></td>
+    <td align="center"><b>Welcome &amp; Menu</b><br><br><img src="assets/bot-welcome.png" alt="Bot Welcome" width="350"></td>
+    <td align="center"><b>Plain-Text Logging</b><br><br><img src="assets/workout-log.png" alt="Workout Logging" width="350"></td>
   </tr>
 </table>
 </div>
