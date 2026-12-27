@@ -176,7 +176,6 @@ async def update_workout(
             detail=f"Unknown exercises: {', '.join(sorted(missing))}",
         )
 
-    # Replace sets cleanly in one transaction
     workout.workout_sets.clear()
     await session.flush()
 
