@@ -7,7 +7,7 @@ app will parse it and save it properly using AI. You can see your workout histor
 
 # Preview
 
-<h3 align="center">Telegram Bot</h3>
+<h3 align="center">Bot Demo</h3>
 
 <div align="center">
 <table>
@@ -25,8 +25,8 @@ app will parse it and save it properly using AI. You can see your workout histor
   <tr>
     <td align="center"><b>Workout History</b><br><br><img src="assets/workout-sessions-logs.png" alt="Workout History" width="200"></td>
     <td align="center"><b>General Stats</b><br><br><img src="assets/general-stats.png" alt="General Stats" width="200"></td>
-    <td align="center"><b>Bench Press (Max Weight)</b><br><br><img src="assets/bench-press-stats.png" alt="Bench Press Progress" width="200"></td>
-    <td align="center"><b>Pull Ups (Best Reps)</b><br><br><img src="assets/pull-ups-stats.png" alt="Pull Ups Progress" width="200"></td>
+    <td align="center"><b>Bench Press Stats</b><br><br><img src="assets/bench-press-stats.png" alt="Bench Press Progress" width="200"></td>
+    <td align="center"><b>Pull Ups Stats</b><br><br><img src="assets/pull-ups-stats.png" alt="Pull Ups Progress" width="200"></td>
   </tr>
 </table>
 </div>
@@ -39,17 +39,17 @@ A single Python service runs both the **FastAPI** backend (serving the REST API 
 
 ```text
 app/
-├── api/          # REST endpoints, schemas, auth dependencies
-├── core/         # Pydantic settings (.env loading)
-├── database/     # Async SQLAlchemy engine, session factory, models
-├── middlewares/  # DB session injection for bot updates
-├── modules/      # Bot routers, services, and AI workout parser
+├── api/          # REST API
+├── core/         # Config, logging settings
+├── database/     # DB connection, session maker
+├── middlewares/  # DB session provider
+├── modules/      # Bot and app features divided by domains
 ├── shared/       # Shared keyboards and helpers
 └── main.py       # FastAPI app, exception handlers, bot lifespan
 frontend/
-├── index.html    # Zero-build Mini App shell
-├── styles.css    # Dark minimalist theme
-└── app.js        # API client, Chart.js progress view, modal editor
+├── index.html    # Raw HTML app outline
+├── styles.css    # Mini app UI styles
+└── app.js        # API Client, interactive elements
 ```
 
 
